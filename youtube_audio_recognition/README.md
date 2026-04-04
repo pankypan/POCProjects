@@ -55,10 +55,50 @@ brew install ffmpeg
 sudo apt-get install ffmpeg
 ```
 
+## GPU Setup (Optional)
+
+By default, the tool will automatically detect and use NVIDIA GPU if available. To use GPU acceleration with Whisper:
+
+### Prerequisites
+- NVIDIA GPU (e.g., RTX 3060, 3070, etc.)
+- NVIDIA CUDA Toolkit 12.1 or compatible version
+
+### Install GPU-accelerated PyTorch
+
+The base installation uses CPU-optimized PyTorch. To install CUDA-enabled PyTorch for GPU inference:
+
+#### Option 1: Using uv (Recommended)
+```powershell
+# After activating the virtual environment
+uv pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+```
+
+#### Option 2: Using pip
+```powershell
+pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+```
+
+#### Option 3: Using conda
+```bash
+conda install pytorch torchvision torchaudio pytorch-cuda=12.1 -c pytorch -c nvidia
+```
+
+### Verify GPU is Available
+```powershell
+python -c "import torch; print(f'GPU Available: {torch.cuda.is_available()}'); print(f'Device: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else \"CPU\"}')"
+```
+
+Expected output (if GPU is available):
+```
+GPU Available: True
+Device: NVIDIA GeForce RTX 3060
+```
+
 ## Usage
 
 After installing the package, you can generate subtitles from a YouTube video with the command-line tool:
 
+### Basic Usage (Auto-detects GPU if available)
 ```bash
 youtube-audio-recognition \
   --url "https://www.youtube.com/watch?v=dQw4w9WgXcQ" \
@@ -66,12 +106,54 @@ youtube-audio-recognition \
   --output ./output
 ```
 
-Optional flags:
+### Advanced Usage with GPU
+```bash
+# Using GPU (recommended if available)
+youtube-audio-recognition \
+  --url "https://www.youtube.com/watch?v=dQw4w9WgXcQ" \
+  --language en \
+  --output ./output \
+  --device auto \
+  --model-size base
 
-- `--keep-audio`: keep the downloaded audio file after subtitle generation
-- `--model-size [tiny|base|small|medium|large]`: Whisper model size
-- `--device [cpu|cuda]`: device for ASR inference
-- `--log-level [DEBUG|INFO|WARNING|ERROR|CRITICAL]`: logging verbosity
+# Force CPU usage
+youtube-audio-recognition \
+  --url "https://www.youtube.com/watch?v=dQw4w9WgXcQ" \
+  --device cpu
+
+# Force GPU usage
+youtube-audio-recognition \
+  --url "https://www.youtube.com/watch?v=dQw4w9WgXcQ" \
+  --device cuda
+```
+
+### Available Options
+
+- `--url`: YouTube video URL (required)
+- `--language`: Language code (en, zh, es, fr, etc.). Default: `en`
+- `--output`: Output directory for subtitle files. Default: `./output`
+- `--model-size`: Whisper model size
+  - `tiny`: Fastest, least accurate (~39M parameters)
+  - `base`: Good balance (74M parameters, default)
+  - `small`: More accurate (244M parameters)
+  - `medium`: High accuracy, slower (769M parameters)
+  - `large`: Highest accuracy, slowest (1.5B parameters)
+- `--device`: Device for inference. Default: `auto` (auto-detects GPU if available)
+  - `auto`: Automatically use GPU if available, otherwise CPU
+  - `cpu`: Force CPU inference
+  - `cuda`: Force GPU inference (requires NVIDIA GPU)
+- `--keep-audio`: Keep the downloaded audio file after subtitle generation. Default: disabled
+- `--log-level`: Logging verbosity (DEBUG|INFO|WARNING|ERROR|CRITICAL). Default: `INFO`
+
+### Performance Tips
+
+**With GPU (RTX 3060+):**
+- Use `--model-size large` or `--model-size medium` for best accuracy
+- Processing speed: ~3-5x faster than CPU
+
+**With CPU:**
+- Use `--model-size tiny` or `--model-size base` for reasonable speed
+- Processing time varies based on audio duration and CPU
 
 ## Testing
 

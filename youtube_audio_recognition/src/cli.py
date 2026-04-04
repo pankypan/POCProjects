@@ -54,9 +54,9 @@ logger = logging.getLogger(__name__)
 )
 @click.option(
     "--device",
-    default="cpu",
-    type=click.Choice(["cpu", "cuda"]),
-    help='Device for inference (cpu or cuda). Default: "cpu"',
+    default="auto",
+    type=click.Choice(["auto", "cpu", "cuda"]),
+    help='Device for inference (auto/cpu/cuda). "auto" will detect GPU if available. Default: "auto"',
 )
 @click.option(
     "--keep-audio",

@@ -10,6 +10,7 @@ requires-python = ">=3.12"
 authors = [{ name = "POC Developer", email = "dev@example.com" }]
 readme = "README.md"
 license = { text = "MIT" }
+keywords = ["youtube", "audio", "speech-recognition", "whisper", "asr", "subtitle"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -18,7 +19,6 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
 ]
-
 dependencies = [
     "yt-dlp>=2024.02.0",
     "openai-whisper>=20240314",
@@ -39,38 +39,14 @@ dev = [
     "jupyterlab>=3.6.0",
     "ipython>=8.0.0",
 ]
+gpu = [
+    "torch>=2.0.0,!=2.0.1; sys_platform == 'win32'",
+    "torch>=2.0.0,!=2.0.1; sys_platform != 'win32'",
+]
 
 [project.scripts]
 youtube-audio-recognition = "src.cli:main"
 
-
-[tool.black]
-line-length = 100
-target-version = ["py312"]
-include = '\.pyi?$'
-extend-exclude = '''
-/(
-  # directories
-  \.eggs
-  | \.git
-  | \.hg
-  | \.mypy_cache
-  | \.tox
-  | \.venv
-  | build
-  | dist
-)/
-'''
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = "test_*.py"
-addopts = "--cov=src --cov-report=term-missing --cov-report=html"
-
-[tool.pylint.messages_control]
-disable = [
-    "C0111",  # missing-docstring
-    "C0103",  # invalid-name
-    "R0903",  # too-few-public-methods
-]
+[tool.setuptools]
+packages = ["src"]
 

@@ -4,6 +4,26 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Literal
 
+try:
+    import torch
+except ImportError:
+    torch = None
+
+
+def detect_device() -> str:
+    """Auto-detect the best device for inference.
+    
+    Returns:
+        "cuda" if NVIDIA GPU is available, otherwise "cpu"
+    """
+    if torch and torch.cuda.is_available():
+        device = "cuda"
+        gpu_name = torch.cuda.get_device_name(0)
+        import logging
+        logging.getLogger(__name__).info(f"GPU detected: {gpu_name}. Using CUDA.")
+        return device
+    return "cpu"
+
 
 @dataclass
 class Config:
@@ -38,7 +58,7 @@ class Config:
 def load_config(
     asr_model: str = "whisper",
     model_size: str = "base",
-    device: str = "cpu",
+    device: str = "auto",
     download_dir: Optional[str] = None,
     output_dir: Optional[str] = None,
     keep_audio: bool = False,
@@ -49,7 +69,7 @@ def load_config(
     Args:
         asr_model: ASR model to use (currently only "whisper" supported)
         model_size: Model size (tiny, base, small, medium, large)
-        device: Device for inference (cpu or cuda)
+        device: Device for inference ("auto", "cpu", or "cuda"). "auto" will detect GPU if available.
         download_dir: Directory for temporary downloaded files
         output_dir: Directory for output subtitle files
         keep_audio: Whether to keep downloaded audio files
@@ -58,6 +78,10 @@ def load_config(
     Returns:
         Config object with specified parameters
     """
+    # Auto-detect device if "auto" is specified
+    if device == "auto":
+        device = detect_device()
+    
     return Config(
         asr_model=asr_model,
         model_size=model_size,
