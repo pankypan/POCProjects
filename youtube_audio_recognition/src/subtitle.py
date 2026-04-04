@@ -4,8 +4,8 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-from asr.base import ASRResult
-from utils import format_timestamp, split_long_text
+from src.asr.base import ASRResult
+from src.utils import format_timestamp, split_long_text
 
 logger = logging.getLogger(__name__)
 

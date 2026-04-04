@@ -41,13 +41,8 @@ dev = [
 ]
 
 [project.scripts]
-youtube-audio-recognition = "youtube_audio_recognition.cli:main"
+youtube-audio-recognition = "src.cli:main"
 
-[tool.setuptools]
-package-dir = { "" = "src" }
-
-[tool.setuptools.packages]
-find = { where = ["src"] }
 
 [tool.black]
 line-length = 100

@@ -54,10 +54,11 @@ def format_timestamp(seconds: float) -> str:
     Returns:
         Formatted timestamp string
     """
-    hours = int(seconds // 3600)
-    minutes = int((seconds % 3600) // 60)
-    secs = int(seconds % 60)
-    millis = int((seconds % 1) * 1000)
+    total_millis = int(round(seconds * 1000))
+    hours = total_millis // 3_600_000
+    minutes = (total_millis % 3_600_000) // 60_000
+    secs = (total_millis % 60_000) // 1000
+    millis = total_millis % 1000
     
     return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
 

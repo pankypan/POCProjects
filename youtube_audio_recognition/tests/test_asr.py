@@ -3,8 +3,8 @@
 import pytest
 from unittest.mock import Mock, patch, MagicMock
 
-from asr.base import BaseASRModel, ASRResult
-from asr.whisper_model import WhisperASR
+from src.asr.base import BaseASRModel, ASRResult
+from src.asr.whisper_model import WhisperASR
 
 
 class TestBaseASRModel:

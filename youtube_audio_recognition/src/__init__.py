@@ -3,9 +3,9 @@
 __version__ = "0.1.0"
 __author__ = "POC Developer"
 
-from config import Config
-from downloader import YouTubeDownloader
-from subtitle import SubtitleGenerator
+from src.config import Config
+from src.downloader import YouTubeDownloader
+from src.subtitle import SubtitleGenerator
 
 __all__ = [
     "Config",

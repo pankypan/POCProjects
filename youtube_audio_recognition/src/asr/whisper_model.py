@@ -12,8 +12,8 @@ except ImportError:
         "Please run: pip install openai-whisper"
     )
 
-from asr.base import BaseASRModel, ASRResult
-from utils import clean_text
+from youtube_audio_recognition.asr.base import BaseASRModel, ASRResult
+from youtube_audio_recognition.utils import clean_text
 
 logger = logging.getLogger(__name__)
 

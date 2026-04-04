@@ -1,7 +1,7 @@
 """Tests for utility functions."""
 
 import pytest
-from youtube_audio_recognition.utils import (
+from src.utils import (
     validate_youtube_url,
     format_timestamp,
     sanitize_filename,

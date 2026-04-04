@@ -13,7 +13,7 @@ except ImportError:
         "Please run: pip install yt-dlp"
     )
 
-from utils import validate_youtube_url, sanitize_filename
+from src.utils import validate_youtube_url, sanitize_filename
 
 logger = logging.getLogger(__name__)
 

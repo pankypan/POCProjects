@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import patch, MagicMock
 from pathlib import Path
 
-from youtube_audio_recognition.downloader import YouTubeDownloader
+from src.downloader import YouTubeDownloader
 
 
 class TestYouTubeDownloader:
@@ -50,7 +50,7 @@ class TestYouTubeDownloader:
         with pytest.raises(ValueError):
             downloader.extract_video_id("")
 
-    @patch("youtube_audio_recognition.downloader.YoutubeDL")
+    @patch("src.downloader.YoutubeDL")
     def test_download_audio_success(self, mock_ydl_class, downloader):
         """Test successful audio download."""
         # Setup mock
@@ -103,7 +103,7 @@ class TestYouTubeDownloader:
         # Should not raise an exception
         downloader.cleanup_audio(test_file)
 
-    @patch("youtube_audio_recognition.downloader.YoutubeDL")
+    @patch("src.downloader.YoutubeDL")
     def test_get_video_info_success(self, mock_ydl_class, downloader):
         """Test successful video info retrieval."""
         # Setup mock

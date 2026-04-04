@@ -13,11 +13,11 @@ except ImportError:
         "Please run: pip install click"
     )
 
-from config import load_config
-from downloader import YouTubeDownloader
-from asr.whisper_model import WhisperASR
-from subtitle import SubtitleGenerator
-from utils import (
+from src.config import load_config
+from src.downloader import YouTubeDownloader
+from src.asr.whisper_model import WhisperASR
+from src.subtitle import SubtitleGenerator
+from src.utils import (
     setup_logging,
     validate_youtube_url,
     sanitize_filename,

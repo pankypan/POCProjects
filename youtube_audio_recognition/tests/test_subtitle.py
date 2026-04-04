@@ -4,8 +4,8 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from youtube_audio_recognition.asr.base import ASRResult
-from youtube_audio_recognition.subtitle import SubtitleGenerator
+from src.asr.base import ASRResult
+from src.subtitle import SubtitleGenerator
 
 
 class TestSubtitleGenerator:

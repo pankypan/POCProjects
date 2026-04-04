@@ -3,7 +3,7 @@
 import pytest
 from pathlib import Path
 
-from youtube_audio_recognition.config import Config, load_config
+from src.config import Config, load_config
 
 
 class TestConfig:
