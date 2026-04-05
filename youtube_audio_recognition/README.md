@@ -84,11 +84,18 @@ conda install pytorch torchvision torchaudio pytorch-cuda=12.1 -c pytorch -c nvi
 ```
 
 ### Verify GPU is Available
+
+**On Windows (PowerShell):**
 ```powershell
+python -c "import torch; print('GPU Available:', torch.cuda.is_available()); print('Device:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
+```
+
+**On macOS/Linux (Bash):**
+```bash
 python -c "import torch; print(f'GPU Available: {torch.cuda.is_available()}'); print(f'Device: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else \"CPU\"}')"
 ```
 
-Expected output (if GPU is available):
+**Expected output (if GPU is available):**
 ```
 GPU Available: True
 Device: NVIDIA GeForce RTX 3060
@@ -100,10 +107,7 @@ After installing the package, you can generate subtitles from a YouTube video wi
 
 ### Basic Usage (Auto-detects GPU if available)
 ```bash
-youtube-audio-recognition \
-  --url "https://www.youtube.com/watch?v=dQw4w9WgXcQ" \
-  --language en \
-  --output ./output
+youtube-audio-recognition --url "https://www.youtube.com/watch?v=dQw4w9WgXcQ" --language en --output ./output
 ```
 
 ### Advanced Usage with GPU

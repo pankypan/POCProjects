@@ -48,7 +48,7 @@ logger = logging.getLogger(__name__)
 )
 @click.option(
     "--model-size",
-    default="base",
+    default="medium",
     type=click.Choice(["tiny", "base", "small", "medium", "large"]),
     help='Whisper model size. Default: "base"',
 )
@@ -61,7 +61,7 @@ logger = logging.getLogger(__name__)
 @click.option(
     "--keep-audio",
     is_flag=True,
-    default=False,
+    default=True,
     help="Keep downloaded audio file after processing",
 )
 @click.option(
@@ -120,9 +120,9 @@ def main(
             sys.exit(1)
         
         # Step 2: Initialize ASR model and recognize speech
-        click.echo(f"🎙️  Initializing {model_size} Whisper model on {device}...")
+        click.echo(f"🎙️  Initializing {config.model_size} Whisper model on {config.device}...")
         try:
-            asr_model = WhisperASR(model_size=model_size, device=device)
+            asr_model = WhisperASR(model_size=config.model_size, device=config.device)
             logger.info(f"ASR model info: {asr_model.get_model_info()}")
         except Exception as e:
             click.echo(f"❌ Failed to initialize ASR model: {str(e)}", err=True)
@@ -145,8 +145,9 @@ def main(
             output_dir = Path(config.output_dir)
             output_dir.mkdir(parents=True, exist_ok=True)
             
-            # Create output filename based on video title or URL
-            base_filename = sanitize_filename(asr_result.text[:50] + "_subtitle.srt")
+            # Create output filename based on audio filename
+            audio_filename = Path(audio_path).stem
+            base_filename = sanitize_filename(audio_filename + "_subtitle.srt")
             output_path = output_dir / base_filename
             output_path = get_unique_filepath(output_path)
             

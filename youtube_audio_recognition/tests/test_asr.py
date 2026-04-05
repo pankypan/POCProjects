@@ -30,7 +30,7 @@ class TestWhisperASR:
     @pytest.fixture
     def mock_whisper(self):
         """Mock the whisper module."""
-        with patch("youtube_audio_recognition.asr.whisper_model.whisper") as mock:
+        with patch("src.asr.whisper_model.whisper") as mock:
             mock_model = MagicMock()
             mock.load_model.return_value = mock_model
             yield mock
@@ -73,7 +73,7 @@ class TestWhisperASR:
         assert "supported_languages" in info
         assert len(info["supported_languages"]) > 0
 
-    @patch("youtube_audio_recognition.asr.whisper_model.whisper")
+    @patch("src.asr.whisper_model.whisper")
     def test_recognize_success(self, mock_whisper):
         """Test successful speech recognition."""
         # Setup mock model
