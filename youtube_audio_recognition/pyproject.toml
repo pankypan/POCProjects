@@ -46,6 +46,7 @@ gpu = [
 
 [project.scripts]
 youtube-audio-recognition = "src.cli:main"
+youtube-audio-recognition-ui = "src.webui:main"
 
 [tool.setuptools]
 packages = ["src"]

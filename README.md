@@ -10,7 +10,8 @@ POCProjects/
 │   ├── Object_Detection_101_Summary.md
 │   ├── R-CNN_中文总结.md
 │   └── 1311.2524v5.pdf       # 相关论文
-└── DL-TimeSeriesPredict/       # 深度学习 - 时间序列预测
+├── DL-TimeSeriesPredict/       # 深度学习 - 时间序列预测
+└── youtube_audio_recognition/  # YouTube 音频识别与字幕处理
 ```
 
 ## 🔬 项目说明
@@ -23,6 +24,12 @@ POCProjects/
 
 ### DL-TimeSeriesPredict
 深度学习在时间序列预测中的应用研究（项目在规划中）
+
+### youtube_audio_recognition
+YouTube 音频识别与字幕处理项目，包含：
+- 下载 YouTube 视频音频并转录
+- ASR 模型集成与字幕生成
+- 音频识别结果与字幕格式化
 
 ## 🛠️ 开始使用
 

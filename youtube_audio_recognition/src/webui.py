@@ -1,0 +1,333 @@
+"""Local web interface for YouTube Audio Recognition."""
+
+import json
+import logging
+import os
+import socketserver
+import threading
+import urllib.parse
+import uuid
+import webbrowser
+from http import HTTPStatus
+from http.server import SimpleHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+from src.asr.whisper_model import WhisperASR
+from src.config import load_config
+from src.downloader import YouTubeDownloader
+from src.subtitle import SubtitleGenerator
+from src.utils import (
+    setup_logging,
+    validate_youtube_url,
+    sanitize_filename,
+    get_unique_filepath,
+)
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+STATIC_UI = PROJECT_ROOT / "youtube_audio_recognition_ui.html"
+DEFAULT_PORT = 7860
+
+logger = logging.getLogger(__name__)
+
+
+def run_pipeline(
+    url: str,
+    language: str,
+    output: str,
+    model_size: str,
+    device: str,
+    keep_audio: bool,
+    log_level: str,
+    progress_callback: Optional[Callable[[str], None]] = None,
+) -> dict[str, Any]:
+    """Execute the YouTube audio recognition pipeline."""
+    setup_logging(log_level)
+
+    def progress(message: str) -> None:
+        if progress_callback:
+            progress_callback(message)
+        logger.info(message)
+
+    progress("开始任务，正在检查 URL...")
+    if not validate_youtube_url(url):
+        raise ValueError("无效的 YouTube URL，请检查后重试。")
+
+    progress("加载运行配置...")
+    config = load_config(
+        model_size=model_size,
+        device=device,
+        output_dir=output,
+        keep_audio=keep_audio,
+        log_level=log_level,
+    )
+
+    progress("开始下载音频...")
+    downloader = YouTubeDownloader(download_dir=config.download_dir)
+    audio_path = downloader.download_audio(url, audio_format=config.audio_format)
+    progress(f"音频下载完成：{audio_path.name}")
+
+    progress(f"初始化 Whisper 模型：{config.model_size}，设备：{config.device}...")
+    asr_model = WhisperASR(model_size=config.model_size, device=config.device)
+
+    progress(f"开始语音识别，语言：{language}...")
+    asr_result = asr_model.recognize(str(audio_path), language=language)
+    progress(f"识别完成：{len(asr_result.segments)} 个片段")
+
+    progress("生成字幕文件...")
+    output_dir = Path(config.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    audio_filename = Path(audio_path).stem
+    base_filename = sanitize_filename(audio_filename + "_subtitle.srt")
+    output_path = get_unique_filepath(output_dir / base_filename)
+
+    SubtitleGenerator.generate_srt(asr_result, output_path)
+    is_valid = SubtitleGenerator.validate_srt(output_path)
+    progress(f"字幕文件生成完成：{output_path.name}")
+
+    if not keep_audio:
+        progress("清理下载音频文件...")
+        downloader.cleanup_audio(audio_path)
+        progress("已删除临时音频文件")
+    else:
+        progress(f"已保留音频文件：{audio_path.name}")
+
+    return {
+        "subtitle_path": str(output_path),
+        "valid": is_valid,
+        "video_title": audio_filename,
+        "model_info": asr_model.get_model_info(),
+    }
+
+
+class WebUIRequestHandler(SimpleHTTPRequestHandler):
+    """Request handler for the local web UI."""
+
+    tasks: dict[str, dict[str, Any]] = {}
+    tasks_lock = threading.Lock()
+
+    @classmethod
+    def create_task(cls) -> str:
+        task_id = uuid.uuid4().hex
+        with cls.tasks_lock:
+            cls.tasks[task_id] = {
+                "status": "queued",
+                "logs": [],
+                "done": False,
+                "success": None,
+                "result": None,
+                "error": None,
+            }
+        return task_id
+
+    @classmethod
+    def append_task_log(cls, task_id: str, message: str) -> None:
+        with cls.tasks_lock:
+            task = cls.tasks.get(task_id)
+            if task is not None:
+                task["logs"].append(message)
+
+    @classmethod
+    def update_task(cls, task_id: str, **kwargs: Any) -> None:
+        with cls.tasks_lock:
+            task = cls.tasks.get(task_id)
+            if task is not None:
+                task.update(kwargs)
+
+    @classmethod
+    def get_task(cls, task_id: str) -> dict[str, Any] | None:
+        with cls.tasks_lock:
+            task = cls.tasks.get(task_id)
+            return dict(task) if task is not None else None
+
+    def send_json(self, payload: dict[str, Any], status: int = HTTPStatus.OK):
+        response = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(response)))
+        self.end_headers()
+        self.wfile.write(response)
+
+    def log_message(self, format: str, *args: Any) -> None:
+        # Suppress high-frequency task-status polling logs to keep console output readable.
+        if self.path.startswith("/api/task-status"):
+            return
+        logger.info(format % args)
+
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/":
+            self.path = str(STATIC_UI.name)
+            return super().do_GET()
+
+        if parsed.path == "/api/video-info":
+            query = urllib.parse.parse_qs(parsed.query)
+            url = query.get("url", [""])[0]
+            try:
+                if not url or not validate_youtube_url(url):
+                    raise ValueError("无效的 YouTube URL")
+
+                downloader = YouTubeDownloader(download_dir=PROJECT_ROOT / "data" / "downloads")
+                info = downloader.get_video_info(url)
+                self.send_json({"success": True, "video_info": info})
+            except Exception as exc:
+                self.send_json(
+                    {"success": False, "error": str(exc)},
+                    status=HTTPStatus.BAD_REQUEST,
+                )
+            return
+
+        if parsed.path == "/api/task-status":
+            query = urllib.parse.parse_qs(parsed.query)
+            task_id = query.get("task_id", [""])[0]
+            task = self.get_task(task_id)
+            if task is None:
+                self.send_json({"success": False, "error": "任务不存在。"}, status=HTTPStatus.NOT_FOUND)
+                return
+            self.send_json({"success": True, "task": task})
+            return
+
+        if parsed.path == "/api/list-subtitles":
+            try:
+                output_dir = Path(PROJECT_ROOT / "output")
+                if not output_dir.exists():
+                    self.send_json({"success": True, "subtitles": []})
+                    return
+                
+                subtitle_files = sorted([
+                    f.name for f in output_dir.glob("*_subtitle.srt")
+                ])
+                self.send_json({"success": True, "subtitles": subtitle_files})
+            except Exception as exc:
+                self.send_json(
+                    {"success": False, "error": str(exc)},
+                    status=HTTPStatus.BAD_REQUEST,
+                )
+            return
+
+        if parsed.path == "/api/read-subtitle":
+            query = urllib.parse.parse_qs(parsed.query)
+            filename = query.get("file", [""])[0]
+            
+            if not filename or not filename.endswith("_subtitle.srt"):
+                self.send_json(
+                    {"success": False, "error": "无效的文件名"},
+                    status=HTTPStatus.BAD_REQUEST,
+                )
+                return
+            
+            try:
+                file_path = PROJECT_ROOT / "output" / filename
+                # Ensure the path is within output directory (prevent path traversal)
+                if not file_path.resolve().is_relative_to((PROJECT_ROOT / "output").resolve()):
+                    raise ValueError("无效的文件路径")
+                
+                if not file_path.exists():
+                    self.send_json(
+                        {"success": False, "error": "文件不存在"},
+                        status=HTTPStatus.NOT_FOUND,
+                    )
+                    return
+                
+                content = file_path.read_text(encoding="utf-8")
+                self.send_json({
+                    "success": True,
+                    "filename": filename,
+                    "content": content
+                })
+            except Exception as exc:
+                self.send_json(
+                    {"success": False, "error": str(exc)},
+                    status=HTTPStatus.BAD_REQUEST,
+                )
+            return
+
+        return super().do_GET()
+
+    def do_POST(self):
+        if self.path != "/api/run":
+            self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
+            return
+
+        content_length = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(content_length).decode("utf-8")
+
+        try:
+            payload = json.loads(body)
+        except json.JSONDecodeError:
+            self.send_json({"success": False, "error": "无效的请求体 JSON。"}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        task_id = self.create_task()
+        self.update_task(task_id, status="running")
+
+        thread = threading.Thread(target=self.run_task, args=(task_id, payload), daemon=True)
+        thread.start()
+
+        self.send_json({"success": True, "task_id": task_id})
+
+    def run_task(self, task_id: str, payload: dict[str, Any]):
+        def progress(message: str) -> None:
+            self.append_task_log(task_id, message)
+            self.update_task(task_id, status=message)
+
+        try:
+            self.append_task_log(task_id, "任务已启动")
+            result = run_pipeline(
+                url=payload.get("url", ""),
+                language=payload.get("language", "en"),
+                output=payload.get("output", "./output"),
+                model_size=payload.get("model_size", "base"),
+                device=payload.get("device", "auto"),
+                keep_audio=bool(payload.get("keep_audio", False)),
+                log_level=payload.get("log_level", "INFO"),
+                progress_callback=progress,
+            )
+            self.update_task(
+                task_id,
+                done=True,
+                success=True,
+                result=result,
+                status="completed",
+            )
+            self.append_task_log(task_id, "任务完成")
+        except Exception as exc:
+            logger.exception("Pipeline execution failed")
+            self.update_task(
+                task_id,
+                done=True,
+                success=False,
+                error=str(exc),
+                status="failed",
+            )
+            self.append_task_log(task_id, f"运行失败：{exc}")
+
+
+def start_server(port: int = DEFAULT_PORT):
+    os.chdir(PROJECT_ROOT)
+    handler = WebUIRequestHandler
+    with socketserver.TCPServer(("127.0.0.1", port), handler) as httpd:
+        url = f"http://127.0.0.1:{port}/"
+        logger.info(f"Web UI available at {url}")
+        webbrowser.open(url)
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            logger.info("Shutting down Web UI server")
+            httpd.shutdown()
+        finally:
+            httpd.server_close()
+
+
+def main():
+    setup_logging("INFO")
+    print("启动本地浏览器界面，请稍候...")
+    try:
+        start_server()
+    except KeyboardInterrupt:
+        logger.info("已通过 Ctrl+C 停止 Web UI")
+        print("已停止本地浏览器界面。")
+
+
+if __name__ == "__main__":
+    main()

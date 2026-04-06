@@ -131,13 +131,38 @@ youtube-audio-recognition \
   --device cuda
 ```
 
+## 浏览器界面（直接运行）
+
+项目已新增本地浏览器界面，可直接点击运行识别流程，不必手动在终端输入命令。
+
+1. 启动本地界面：
+   - 双击 `run_ui.bat`
+   - 或者在项目目录下执行：
+     ```powershell
+     python -m src.webui
+     ```
+2. 浏览器会自动打开 `http://127.0.0.1:7860/`。
+3. 填写 YouTube 视频 URL、语言、模型大小、设备和输出目录。
+4. 点击“直接运行识别”，等待任务完成。
+
+> 如果需要，也可以点击“生成终端命令”，将命令复制到终端中执行。
+
 ### Available Options
 
 - `--url`: YouTube video URL (required)
 - `--language`: Language code (en, zh, es, fr, etc.). Default: `en`
 - `--output`: Output directory for subtitle files. Default: `./output`
 - `--model-size`: Whisper model size
-  - `tiny`: Fastest, least accurate (~39M parameters)
+
+## 浏览器界面
+
+项目根目录已提供一个静态 HTML 界面：`youtube_audio_recognition_ui.html`。
+
+1. 在浏览器中打开该文件。
+2. 填写 YouTube 视频 URL、语言、输出目录、模型大小和设备选项。
+3. 点击“生成终端命令”，复制命令到已激活项目虚拟环境的终端中执行。
+
+此界面适合快速在浏览器中构建命令行参数，保持界面简洁、直观。  - `tiny`: Fastest, least accurate (~39M parameters)
   - `base`: Good balance (74M parameters, default)
   - `small`: More accurate (244M parameters)
   - `medium`: High accuracy, slower (769M parameters)

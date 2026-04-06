@@ -111,10 +111,17 @@ class YouTubeDownloader:
         
         try:
             with YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+                filename = ydl.prepare_filename(info)
+                audio_file = Path(filename).with_suffix(f".{audio_ext}")
+
+                if audio_file.exists():
+                    logger.info(f"Audio file already exists, skipping download: {audio_file}")
+                    logger.info(f"File size: {audio_file.stat().st_size / (1024*1024):.2f} MB")
+                    return audio_file
+
                 info = ydl.extract_info(url, download=True)
                 filename = ydl.prepare_filename(info)
-                
-                # The actual audio file will be in the specified format
                 audio_file = Path(filename).with_suffix(f".{audio_ext}")
                 
                 if audio_file.exists():

@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube Audio Recognition Browser UI</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #020617;
+      color: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: linear-gradient(180deg, #0a0415 0%, #0f1a2e 100%);
+      background-attachment: fixed;
+      position: relative;
+      overflow: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: -15%;
+      left: 0%;
+      width: 800px;
+      height: 800px;
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.45), transparent 60%);
+      border-radius: 50%;
+      filter: blur(60px);
+      animation: orb1 20s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      bottom: -10%;
+      right: -5%;
+      width: 900px;
+      height: 900px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.4), transparent 65%);
+      border-radius: 50%;
+      filter: blur(80px);
+      animation: orb2 28s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    @keyframes orb1 {
+      0%, 100% {
+        transform: translate(0, 0) scale(1);
+        opacity: 0.35;
+      }
+      25% {
+        transform: translate(150px, 200px) scale(1.2);
+        opacity: 0.55;
+      }
+      50% {
+        transform: translate(80px, 400px) scale(0.9);
+        opacity: 0.4;
+      }
+      75% {
+        transform: translate(-100px, 200px) scale(1.15);
+        opacity: 0.5;
+      }
+    }
+
+    @keyframes orb2 {
+      0%, 100% {
+        transform: translate(0, 0) scale(0.95);
+        opacity: 0.25;
+      }
+      33% {
+        transform: translate(-150px, 150px) scale(1.25);
+        opacity: 0.45;
+      }
+      66% {
+        transform: translate(100px, -200px) scale(0.8);
+        opacity: 0.35;
+      }
+    }
+
+    body::before,
+    body::after {
+      mix-blend-mode: screen;
+    }
+
+    .container {
+      width: min(980px, 100%);
+      background: rgba(8, 15, 31, 0.96);
+      border: 1px solid rgba(99, 102, 241, 0.14);
+      backdrop-filter: blur(18px);
+      border-radius: 32px;
+      box-shadow: 0 32px 120px rgba(15, 23, 42, 0.45), inset 0 0 80px rgba(139, 92, 246, 0.08);
+      overflow: hidden;
+      position: relative;
+      z-index: 10;
+      animation: containerGlow 6s ease-in-out infinite;
+    }
+
+    @keyframes containerGlow {
+      0%, 100% {
+        box-shadow: 0 0 60px rgba(139, 92, 246, 0.2), 0 0 120px rgba(79, 70, 229, 0.15), inset 0 0 80px rgba(139, 92, 246, 0.08);
+        border-color: rgba(139, 92, 246, 0.3);
+      }
+      50% {
+        box-shadow: 0 0 100px rgba(139, 92, 246, 0.4), 0 0 180px rgba(99, 102, 241, 0.3), inset 0 0 120px rgba(139, 92, 246, 0.18);
+        border-color: rgba(139, 92, 246, 0.5);
+      }
+    }
+
+    header {
+      padding: 32px 32px 26px;
+      background: linear-gradient(135deg, #312e81, #1e40af);
+      color: white;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      animation: headerShift 10s ease-in-out infinite;
+    }
+
+    @keyframes headerShift {
+      0%, 100% {
+        background: linear-gradient(135deg, #6d28d9, #3b82f6);
+        border-bottom-color: rgba(139, 92, 246, 0.4);
+      }
+      50% {
+        background: linear-gradient(135deg, #7c3aed, #2563eb);
+        border-bottom-color: rgba(99, 102, 241, 0.6);
+      }
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.75rem;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 16px 0 0;
+      max-width: 720px;
+      line-height: 1.7;
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    .body {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      padding: 32px;
+    }
+
+    .field-group label,
+    .footer a,
+    .note {
+      color: #cbd5e1;
+    }
+
+    input[type="text"], select {
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: #8b5cf6;
+      box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.16);
+    }
+
+    .button-row button.primary {
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      color: white;
+    }
+
+    .button-row button.secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+    }
+
+    .output-panel {
+      background: rgba(15, 23, 42, 0.95);
+      border-color: rgba(148, 163, 184, 0.14);
+    }
+
+    .output-panel pre {
+      background: #020617;
+      color: #e2e8f0;
+    }
+
+    .footer {
+      padding: 24px 32px;
+      background: rgba(15, 23, 42, 0.92);
+      border-top: 1px solid rgba(148, 163, 184, 0.08);
+    }
+
+    .field-group {
+      display: grid;
+      gap: 14px;
+    }
+
+    label {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    input[type="text"], select {
+      width: 100%;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: #8b5cf6;
+      box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.16);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #cbd5e1;
+    }
+
+    .checkbox-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: #8b5cf6;
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-top: 12px;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 14px 20px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    .primary {
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      color: white;
+      box-shadow: 0 12px 28px rgba(79, 70, 229, 0.24);
+    }
+
+    .secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+    }
+
+    .output-panel {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 18px;
+      padding: 22px;
+      min-height: 200px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .output-panel h2 {
+      margin: 0;
+      font-size: 1rem;
+      color: #e2e8f0;
+    }
+
+    .progress-bar {
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.12);
+      overflow: hidden;
+      border: 1px solid rgba(99, 102, 241, 0.22);
+      box-shadow: inset 0 0 20px rgba(79, 70, 229, 0.08);
+      margin-top: 12px;
+    }
+
+    .progress-bar__fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #7c3aed, #4f46e5);
+      box-shadow: 0 0 18px rgba(79, 70, 229, 0.45);
+      transition: width 0.4s ease;
+    }
+
+    .progress-bar.active .progress-bar__fill {
+      width: 100%;
+      animation: progressPulse 2s infinite;
+    }
+
+    @keyframes progressPulse {
+      0%, 100% {
+        transform: translateX(-5%);
+        opacity: 0.72;
+      }
+      50% {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    .output-panel pre {
+      margin: 0;
+      padding: 16px;
+      border-radius: 14px;
+      background: #020617;
+      color: #e2e8f0;
+      overflow-x: auto;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .note {
+      font-size: 0.95rem;
+      color: #cbd5e1;
+      line-height: 1.7;
+      margin: 0;
+    }
+
+    .footer {
+      padding: 24px 32px;
+      background: rgba(15, 23, 42, 0.92);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-top: 1px solid rgba(148, 163, 184, 0.08);
+    }
+
+    .footer a {
+      color: #818cf8;
+      text-decoration: none;
+    }
+
+    @media (max-width: 720px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .button-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>YouTube Audio Recognition</h1>
+      <p>在浏览器中快速生成项目运行命令，避免直接记参数。填写信息后可复制命令到终端执行。</p>
+    </header>
+
+    <main class="body">
+      <section class="field-group">
+        <label for="url">YouTube 视频 URL</label>
+        <input id="url" type="text" placeholder="https://www.youtube.com/watch?v=..." />
+      </section>
+
+      <section class="controls">
+        <div class="field-group">
+          <label for="language">语言代码</label>
+          <select id="language">
+            <option value="zh" selected>zh - 中文</option>
+            <option value="en">en - English</option>
+            <option value="es">es - Español</option>
+            <option value="fr">fr - Français</option>
+            <option value="ja">ja - 日本語</option>
+            <option value="ko">ko - 한국어</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="output">输出目录</label>
+          <input id="output" type="text" value="./output" placeholder="./output" />
+        </div>
+      </section>
+
+      <section class="controls">
+        <div class="field-group">
+          <label for="modelSize">Whisper 模型大小</label>
+          <select id="modelSize">
+            <option value="tiny">tiny · 最快</option>
+            <option value="base">base · 平衡</option>
+            <option value="small">small · 准确</option>
+            <option value="medium" selected>medium · 高准确</option>
+            <option value="large">large · 最准确</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="device">推理设备</label>
+          <select id="device">
+            <option value="auto" selected>auto · 自动检测</option>
+            <option value="cpu">cpu · 强制 CPU</option>
+            <option value="cuda">cuda · 强制 GPU</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="controls">
+        <div class="checkbox-row">
+          <input id="keepAudio" type="checkbox" checked />
+          <label for="keepAudio">保留下载音频文件</label>
+        </div>
+        <div class="field-group">
+          <label for="logLevel">日志级别</label>
+          <select id="logLevel">
+            <option value="INFO" selected>INFO</option>
+            <option value="DEBUG">DEBUG</option>
+            <option value="WARNING">WARNING</option>
+            <option value="ERROR">ERROR</option>
+            <option value="CRITICAL">CRITICAL</option>
+          </select>
+        </div>
+      </section>
+
+      <div class="button-row">
+        <button class="primary" id="runButton" type="button">直接运行识别</button>
+        <button class="secondary" id="generateButton" type="button">生成终端命令</button>
+        <button class="secondary" id="copyButton" type="button">复制到剪贴板</button>
+      </div>
+
+      <section class="output-panel">
+        <h2>已生成的字幕文件</h2>
+        <div class="field-group">
+          <label for="subtitleSelect">选择字幕文件</label>
+          <select id="subtitleSelect">
+            <option value="">-- 加载中... --</option>
+          </select>
+        </div>
+        <div class="button-row">
+          <button class="secondary" id="refreshButton" type="button">刷新列表</button>
+          <button class="primary" id="copySubtitleButton" type="button">复制字幕内容</button>
+        </div>
+        <pre id="subtitlePreview" style="display: none; margin-top: 12px; max-height: 300px; overflow-y: auto;"></pre>
+        <p class="note" id="subtitleStatus">点击列表中的文件或"刷新列表"来加载字幕文件。</p>
+      </section>
+
+      <section class="output-panel">
+        <h2>运行状态</h2>
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-bar__fill" id="progressBarFill"></div>
+        </div>
+        <pre id="commandPreview">请先填写视频 URL，然后点击“直接运行识别”。</pre>
+        <p class="note">提示：如果您希望直接在浏览器中运行，请先通过本地服务打开本页面。</p>
+      </section>
+    </main>
+
+    <div class="footer">
+      <span>如果未自动打开页面，请使用浏览器访问：http://127.0.0.1:7860/</span>
+      <a href="README.md">查看命令行使用说明</a>
+    </div>
+  </div>
+
+  <script>
+    const urlInput = document.getElementById('url');
+    const languageInput = document.getElementById('language');
+    const outputInput = document.getElementById('output');
+    const modelSizeInput = document.getElementById('modelSize');
+    const deviceInput = document.getElementById('device');
+    const keepAudioInput = document.getElementById('keepAudio');
+    const logLevelInput = document.getElementById('logLevel');
+    const commandPreview = document.getElementById('commandPreview');
+    const progressBar = document.getElementById('progressBar');
+    const progressBarFill = document.getElementById('progressBarFill');
+    const runButton = document.getElementById('runButton');
+    const generateButton = document.getElementById('generateButton');
+    const copyButton = document.getElementById('copyButton');
+
+    function escapeShellArg(value) {
+      if (!value) return '';
+      return value.replace(/"/g, '\\"');
+    }
+
+    function buildCommand() {
+      const url = urlInput.value.trim();
+      const language = languageInput.value.trim() || 'en';
+      const output = outputInput.value.trim() || './output';
+      const modelSize = modelSizeInput.value;
+      const device = deviceInput.value;
+      const keepAudio = keepAudioInput.checked;
+      const logLevel = logLevelInput.value;
+
+      if (!url) {
+        return '请填写有效的 YouTube 视频 URL。';
+      }
+
+      const args = [
+        'youtube-audio-recognition',
+        `--url "${escapeShellArg(url)}"`,
+        `--language ${escapeShellArg(language)}`,
+        `--output "${escapeShellArg(output)}"`,
+        `--model-size ${escapeShellArg(modelSize)}`,
+        `--device ${escapeShellArg(device)}`,
+        `--log-level ${escapeShellArg(logLevel)}`
+      ];
+
+      if (keepAudio) {
+        args.push('--keep-audio');
+      }
+
+      return args.join(' ');
+    }
+
+    function resetProgress() {
+      progressBar.classList.remove('active');
+      progressBarFill.style.width = '0%';
+    }
+
+    function setStatus(message, active = false) {
+      commandPreview.textContent = message;
+      if (active) {
+        progressBar.classList.add('active');
+      } else {
+        progressBar.classList.remove('active');
+      }
+    }
+
+    async function pollTaskStatus(taskId) {
+      try {
+        const response = await fetch(`/api/task-status?task_id=${taskId}`);
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          setStatus(`获取状态失败：${data.error || response.statusText}`);
+          return { done: true, success: false };
+        }
+
+        const task = data.task;
+        setStatus(task.logs.join('\n'));
+        return task;
+      } catch (error) {
+        setStatus(`状态轮询异常：${error.message || error}`);
+        return { done: true, success: false };
+      }
+    }
+
+    async function runPipeline() {
+      const url = urlInput.value.trim();
+      if (!url) {
+        alert('请先填写有效的 YouTube 视频 URL。');
+        return;
+      }
+
+      const payload = {
+        url,
+        language: languageInput.value.trim() || 'en',
+        output: outputInput.value.trim() || './output',
+        model_size: modelSizeInput.value,
+        device: deviceInput.value,
+        keep_audio: keepAudioInput.checked,
+        log_level: logLevelInput.value,
+      };
+
+      resetProgress();
+      setStatus('正在提交任务，请稍候...', true);
+      runButton.disabled = true;
+      generateButton.disabled = true;
+      copyButton.disabled = true;
+
+      try {
+        const response = await fetch('/api/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          setStatus(`运行失败：${data.error || response.statusText}`);
+          runButton.disabled = false;
+          generateButton.disabled = false;
+          copyButton.disabled = false;
+          return;
+        }
+
+        const taskId = data.task_id;
+        setStatus('任务已提交，等待执行...', true);
+
+        const intervalId = setInterval(async () => {
+          const task = await pollTaskStatus(taskId);
+          if (task.done) {
+            clearInterval(intervalId);
+            if (task.success) {
+              progressBarFill.style.width = '100%';
+              setStatus(`运行完成\n字幕文件：${task.result.subtitle_path}\nSRT 校验：${task.result.valid ? '通过' : '失败'}`);
+            } else {
+              setStatus(`运行失败：${task.error || '未知错误'}`);
+            }
+            runButton.disabled = false;
+            generateButton.disabled = false;
+            copyButton.disabled = false;
+          }
+        }, 2000);
+      } catch (error) {
+        setStatus(`请求失败：${error.message || error}`);
+        progressBar.classList.remove('active');
+        runButton.disabled = false;
+        generateButton.disabled = false;
+        copyButton.disabled = false;
+      }
+    }
+
+    function updatePreview() {
+      commandPreview.textContent = buildCommand();
+    }
+
+    runButton.addEventListener('click', runPipeline);
+    generateButton.addEventListener('click', updatePreview);
+
+    copyButton.addEventListener('click', async () => {
+      const commandText = buildCommand();
+      if (!commandText || commandText.includes('请填写')) {
+        alert('请先填写有效的 YouTube 视频 URL。');
+        return;
+      }
+
+      try {
+        await navigator.clipboard.writeText(commandText);
+        copyButton.textContent = '已复制';
+        setTimeout(() => {
+          copyButton.textContent = '复制到剪贴板';
+        }, 1800);
+      } catch (error) {
+        alert('复制失败，请手动复制命令。');
+      }
+    });
+
+    urlInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        updatePreview();
+      }
+    });
+
+    // Subtitle management functionality
+    const subtitleSelect = document.getElementById('subtitleSelect');
+    const refreshButton = document.getElementById('refreshButton');
+    const copySubtitleButton = document.getElementById('copySubtitleButton');
+    const subtitlePreview = document.getElementById('subtitlePreview');
+    const subtitleStatus = document.getElementById('subtitleStatus');
+
+    const SYSTEM_PROMPT = `请总结以下视频的主要内容。请按照以下要求进行总结：
+1. 总结视频的核心主题和关键观点
+2. 列出 3-6 个最重要的要点
+3. 如果涉及具体数据或时间，请保留
+4. 请注意，字幕内容是 Whisper 模型的识别结果，可能存在错误或不完整，请根据上下文进行合理判断和总结
+
+视频字幕内容：\n`;
+
+    async function loadSubtitleList() {
+      try {
+        subtitleStatus.textContent = '正在加载字幕文件...';
+        const response = await fetch('/api/list-subtitles');
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          subtitleStatus.textContent = '加载失败：' + (data.error || '未知错误');
+          subtitleSelect.innerHTML = '<option value="">-- 加载失败 --</option>';
+          return;
+        }
+
+        if (data.subtitles.length === 0) {
+          subtitleStatus.textContent = '暂无可用的字幕文件';
+          subtitleSelect.innerHTML = '<option value="">-- 无可用文件 --</option>';
+          return;
+        }
+
+        subtitleSelect.innerHTML = '<option value="">-- 请选择字幕文件 --</option>' +
+          data.subtitles.map(file => 
+            `<option value="${file}">${file.replace('_subtitle.srt', '')}</option>`
+          ).join('');
+
+        subtitleStatus.textContent = `共有 ${data.subtitles.length} 个字幕文件`;
+      } catch (error) {
+        subtitleStatus.textContent = '加载异常：' + (error.message || error);
+      }
+    }
+
+    async function loadSubtitleContent() {
+      const filename = subtitleSelect.value;
+      if (!filename) {
+        subtitlePreview.style.display = 'none';
+        subtitleStatus.textContent = '请先选择一个字幕文件';
+        return;
+      }
+
+      try {
+        subtitleStatus.textContent = '正在加载文件内容...';
+        const response = await fetch(`/api/read-subtitle?file=${encodeURIComponent(filename)}`);
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          subtitleStatus.textContent = '加载失败：' + (data.error || '未知错误');
+          subtitlePreview.style.display = 'none';
+          return;
+        }
+
+        subtitlePreview.textContent = data.content;
+        subtitlePreview.style.display = 'block';
+        subtitleStatus.textContent = `已加载：${filename} (${Math.round(data.content.length / 1024)}KB)`;
+      } catch (error) {
+        subtitleStatus.textContent = '加载异常：' + (error.message || error);
+        subtitlePreview.style.display = 'none';
+      }
+    }
+
+    refreshButton.addEventListener('click', loadSubtitleList);
+
+    subtitleSelect.addEventListener('change', loadSubtitleContent);
+
+    copySubtitleButton.addEventListener('click', async () => {
+      const filename = subtitleSelect.value;
+      if (!filename) {
+        alert('请先选择一个字幕文件');
+        return;
+      }
+
+      try {
+        // Extract text content from SRT (remove timecode and index)
+        const srtContent = subtitlePreview.textContent;
+        const textLines = srtContent.split('\n').filter(line => {
+          const trimmed = line.trim();
+          return trimmed && !trimmed.match(/^\d+$/) && !trimmed.match(/\d{2}:\d{2}:\d{2}/);
+        });
+        const textContent = textLines.join('\n').trim();
+
+        const fullContent = SYSTEM_PROMPT + textContent;
+        await navigator.clipboard.writeText(fullContent);
+        
+        copySubtitleButton.textContent = '已复制到剪贴板';
+        setTimeout(() => {
+          copySubtitleButton.textContent = '复制字幕内容';
+        }, 2000);
+      } catch (error) {
+        alert('复制失败：' + (error.message || error));
+      }
+    });
+
+    // Load subtitle list on page load
+    window.addEventListener('load', loadSubtitleList);
+  </script>
+</body>
+</html>
