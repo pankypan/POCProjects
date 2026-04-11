@@ -384,97 +384,125 @@ class WebUIRequestHandler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        if self.path == "/api/run":
-            content_length = int(self.headers.get("Content-Length", 0))
-            body = self.rfile.read(content_length).decode("utf-8")
+        print("do_POST:", self.path)
+        try:
+            if self.path == "/api/run":
+                content_length = int(self.headers.get("Content-Length", 0))
+                body = self.rfile.read(content_length).decode("utf-8")
 
-            try:
-                payload = json.loads(body)
-            except json.JSONDecodeError:
-                self.send_json({"success": False, "error": "无效的请求体 JSON。"}, status=HTTPStatus.BAD_REQUEST)
-                return
-
-            task_id = self.create_task()
-            self.update_task(task_id, status="running")
-
-            thread = threading.Thread(target=self.run_task, args=(task_id, payload), daemon=True)
-            thread.start()
-
-            self.send_json({"success": True, "task_id": task_id})
-        elif self.path == "/api/run-local":
-            # Handle local video file upload
-            if not self.headers.get("Content-Type", "").startswith("multipart/form-data"):
-                self.send_json({"success": False, "error": "无效的请求类型，需要 multipart/form-data。"}, status=HTTPStatus.BAD_REQUEST)
-                return
-
-            # Parse multipart form data using cgi module
-            import cgi
-            form = cgi.FieldStorage(
-                fp=self.rfile,
-                headers=self.headers,
-                environ={'REQUEST_METHOD': 'POST'},
-                keep_blank_values=True
-            )
-
-            # Create temporary directory for uploaded file
-            temp_dir = tempfile.mkdtemp()
-            video_path = None
-
-            try:
-                form_data = {}
-                
-                # Process form fields
-                for key in form:
-                    if isinstance(form[key], cgi.FieldStorage):
-                        # It's a file
-                        fileitem = form[key]
-                        if fileitem.filename:
-                            # Save the file
-                            filename = fileitem.filename
-                            video_path = Path(temp_dir) / filename
-                            with open(video_path, "wb") as f:
-                                f.write(fileitem.file.read())
-                            logger.info(f"Received file: {filename}")
-                    else:
-                        # It's a regular field
-                        form_data[key] = form[key].value
-                        logger.info(f"Received field: {key} = {form_data[key]}")
-                
-                if not video_path:
-                    logger.error("No video file found in request")
-                    self.send_json({"success": False, "error": "未找到视频文件。"}, status=HTTPStatus.BAD_REQUEST)
+                try:
+                    payload = json.loads(body)
+                except json.JSONDecodeError:
+                    self.send_json({"success": False, "error": "无效的请求体 JSON。"}, status=HTTPStatus.BAD_REQUEST)
                     return
 
-                # Create task
                 task_id = self.create_task()
                 self.update_task(task_id, status="running")
 
-                # Start processing thread
-                thread = threading.Thread(
-                    target=self.run_local_task, 
-                    args=(task_id, video_path, form_data), 
-                    daemon=True
-                )
+                thread = threading.Thread(target=self.run_task, args=(task_id, payload), daemon=True)
                 thread.start()
 
                 self.send_json({"success": True, "task_id": task_id})
-            except Exception as exc:
-                logger.exception("File upload failed")
-                self.send_json({"success": False, "error": f"文件上传失败：{exc}"}, status=HTTPStatus.BAD_REQUEST)
-            finally:
-                # Clean up temporary directory after processing
-                def cleanup():
-                    try:
-                        if temp_dir and Path(temp_dir).exists():
-                            shutil.rmtree(temp_dir)
-                    except Exception as e:
-                        logger.warning(f"Cleanup failed: {e}")
+            elif self.path == "/api/run-local":
+                logger.info("Processing /api/run-local request")
+                import cgi
+                import io
+
+                content_type = self.headers.get("Content-Type", "")
+                if not content_type.startswith("multipart/form-data"):
+                    logger.error(f"Invalid Content-Type: {content_type}")
+                    self.send_json({"success": False, "error": "无效的请求类型，需要 multipart/form-data。"}, status=HTTPStatus.BAD_REQUEST)
+                    return
+
+                logger.info(f"Content-Type: {content_type}")
                 
-                # Schedule cleanup after a delay to ensure file is processed
-                threading.Timer(60, cleanup).start()
-        else:
-            self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
-            return
+                # Read the entire request body
+                content_length = int(self.headers.get("Content-Length", 0))
+                logger.info(f"Content-Length: {content_length}")
+                body = self.rfile.read(content_length)
+                logger.info(f"Read {len(body)} bytes")
+
+                video_path = None
+                form_data = {}
+
+                try:
+                    # Use cgi module to parse multipart/form-data
+                    environ = {
+                        'REQUEST_METHOD': 'POST',
+                        'CONTENT_TYPE': content_type,
+                        'CONTENT_LENGTH': str(content_length),
+                    }
+                    
+                    # Create a file-like object from the body
+                    fp = io.BytesIO(body)
+                    
+                    # Parse the form data
+                    form = cgi.FieldStorage(
+                        fp=fp,
+                        environ=environ,
+                        headers=self.headers,
+                        keep_blank_values=True
+                    )
+                    
+                    logger.info(f"Form keys: {list(form.keys())}")
+                    
+                    # Process form fields
+                    video_path_str = None
+                    for key in form.keys():
+                        item = form[key]
+                        if key == 'video_path' and not item.filename:
+                            # It's a direct file path
+                            video_path_str = item.value
+                            logger.info(f"Received video path: {video_path_str}")
+                        else:
+                            # It's a regular field
+                            field_value = item.value
+                            form_data[key] = field_value
+                            logger.info(f"Received field: {key} = {field_value}")
+                    
+                    # Validate video path
+                    if not video_path_str:
+                        logger.error("No video path found in request")
+                        self.send_json({"success": False, "error": "未找到视频文件路径。"}, status=HTTPStatus.BAD_REQUEST)
+                        return
+                    
+                    video_path = Path(video_path_str)
+                    logger.info(f"Using direct video path: {video_path}")
+                    
+                    if not video_path.exists():
+                        logger.error(f"Video file not found at path: {video_path}")
+                        self.send_json({"success": False, "error": f"视频文件不存在：{video_path}"}, status=HTTPStatus.BAD_REQUEST)
+                        return
+                    
+                    logger.info(f"Form data: {form_data}")
+                    logger.info(f"Video path: {video_path}")
+                    
+                    # Create task
+                    task_id = self.create_task()
+                    logger.info(f"Created task: {task_id}")
+                    self.update_task(task_id, status="running")
+
+                    # Start processing thread - no temp_dir needed
+                    thread = threading.Thread(
+                        target=self.run_local_task, 
+                        args=(task_id, video_path, form_data, None), 
+                        daemon=True
+                    )
+                    thread.start()
+                    logger.info(f"Started thread for task: {task_id}")
+
+                    self.send_json({"success": True, "task_id": task_id})
+                except Exception as exc:
+                    logger.exception("Request processing failed")
+                    self.send_json({"success": False, "error": f"处理失败：{exc}"}, status=HTTPStatus.BAD_REQUEST)
+            else:
+                self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
+                return
+        except Exception as e:
+            logger.exception(f"Error in do_POST: {e}")
+            import traceback
+            traceback.print_exc()
+            self.send_json({"success": False, "error": f"服务器错误：{e}"}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
 
     def run_task(self, task_id: str, payload: dict[str, Any]):
         def progress(message: str) -> None:
@@ -512,12 +540,13 @@ class WebUIRequestHandler(SimpleHTTPRequestHandler):
             )
             self.append_task_log(task_id, f"运行失败：{exc}")
 
-    def run_local_task(self, task_id: str, video_path: Path, form_data: dict[str, str]):
+    def run_local_task(self, task_id: str, video_path: Path, form_data: dict[str, str], temp_dir: str):
         def progress(message: str) -> None:
             self.append_task_log(task_id, message)
             self.update_task(task_id, status=message)
 
         try:
+            logger.info(f"Starting run_local_task for task {task_id}")
             self.append_task_log(task_id, "任务已启动")
             result = run_local_pipeline(
                 video_path=video_path,
@@ -537,8 +566,9 @@ class WebUIRequestHandler(SimpleHTTPRequestHandler):
                 status="completed",
             )
             self.append_task_log(task_id, "任务完成")
+            logger.info(f"Task {task_id} completed successfully")
         except Exception as exc:
-            logger.exception("Local pipeline execution failed")
+            logger.exception(f"Task {task_id} failed")
             self.update_task(
                 task_id,
                 done=True,
@@ -547,6 +577,16 @@ class WebUIRequestHandler(SimpleHTTPRequestHandler):
                 status="failed",
             )
             self.append_task_log(task_id, f"运行失败：{exc}")
+        finally:
+            # Clean up temporary directory only if we have one
+            if temp_dir:
+                try:
+                    logger.info(f"Cleaning up temp dir: {temp_dir}")
+                    if Path(temp_dir).exists():
+                        shutil.rmtree(temp_dir)
+                        logger.info(f"Cleaned up temp dir: {temp_dir}")
+                except Exception as e:
+                    logger.warning(f"Cleanup failed: {e}")
 
 
 def start_server(port: int = DEFAULT_PORT):

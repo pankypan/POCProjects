@@ -276,11 +276,186 @@
       background: linear-gradient(135deg, #6366f1, #4f46e5);
       color: white;
       box-shadow: 0 12px 28px rgba(79, 70, 229, 0.24);
+      animation: primaryButtonGlow 3s ease-in-out infinite, colorShift 6s linear infinite;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .primary::before {
+      content: '';
+      position: absolute;
+      top: -2px;
+      left: -2px;
+      right: -2px;
+      bottom: -2px;
+      background: linear-gradient(45deg, #8b5cf6, #3b82f6, #06b6d4, #8b5cf6);
+      background-size: 400% 400%;
+      border-radius: 12px;
+      z-index: -1;
+      animation: borderGlow 4s ease-in-out infinite;
+      opacity: 0.8;
+    }
+    
+    .primary::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0%, transparent 70%);
+      transform: translate(-50%, -50%);
+      animation: pulseGlow 2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    
+    @keyframes primaryButtonGlow {
+      0%, 100% {
+        box-shadow: 0 0 20px rgba(139, 92, 246, 0.6), 0 0 40px rgba(59, 130, 246, 0.4), 0 12px 28px rgba(79, 70, 229, 0.24);
+      }
+      50% {
+        box-shadow: 0 0 40px rgba(139, 92, 246, 0.9), 0 0 80px rgba(59, 130, 246, 0.6), 0 12px 28px rgba(79, 70, 229, 0.24);
+      }
+    }
+    
+    @keyframes colorShift {
+      0% {
+        background: linear-gradient(135deg, #6366f1, #4f46e5);
+      }
+      25% {
+        background: linear-gradient(135deg, #8b5cf6, #6366f1);
+      }
+      50% {
+        background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      }
+      75% {
+        background: linear-gradient(135deg, #06b6d4, #3b82f6);
+      }
+      100% {
+        background: linear-gradient(135deg, #6366f1, #4f46e5);
+      }
+    }
+    
+    @keyframes borderGlow {
+      0%, 100% {
+        background-position: 0% 50%;
+        opacity: 0.6;
+      }
+      50% {
+        background-position: 100% 50%;
+        opacity: 1;
+      }
+    }
+    
+    @keyframes pulseGlow {
+      0%, 100% {
+        transform: translate(-50%, -50%) scale(0.8);
+        opacity: 0;
+      }
+      50% {
+        transform: translate(-50%, -50%) scale(1.2);
+        opacity: 0.4;
+      }
+    }
+    
+    .primary:disabled {
+      background: linear-gradient(135deg, #4f46e5, #4338ca);
+      opacity: 0.7;
+      cursor: not-allowed;
+      transform: none;
+    }
+    
+    .button-loading {
+      position: relative;
+      pointer-events: none;
+      overflow: hidden;
+      background: linear-gradient(135deg, #8b5cf6, #6366f1) !important;
+      animation: pulse 1.5s ease-in-out infinite;
+      box-shadow: 0 0 20px rgba(139, 92, 246, 0.6), 0 0 40px rgba(99, 102, 241, 0.4) !important;
+    }
+    
+    .button-loading::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+      animation: shimmer 1s infinite;
+      border-radius: 18px;
+    }
+    
+    .button-loading::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      right: 20px;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 0.8s linear infinite;
+      box-shadow: 0 0 15px rgba(255, 255, 255, 0.5), 0 0 30px rgba(139, 92, 246, 0.6);
+    }
+    
+    @keyframes spin {
+      to {
+        transform: translateY(-50%) rotate(360deg);
+      }
+    }
+    
+    @keyframes shimmer {
+      0% {
+        left: -100%;
+      }
+      100% {
+        left: 100%;
+      }
+    }
+    
+    @keyframes pulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 20px rgba(139, 92, 246, 0.6), 0 0 40px rgba(99, 102, 241, 0.4);
+      }
+      50% {
+        transform: scale(1.03);
+        box-shadow: 0 0 30px rgba(139, 92, 246, 0.8), 0 0 60px rgba(99, 102, 241, 0.6);
+      }
     }
 
     .secondary {
       background: rgba(255, 255, 255, 0.08);
       color: #e2e8f0;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s ease;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    
+    .secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.3);
+      border-color: rgba(139, 92, 246, 0.4);
+    }
+    
+    .secondary::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.1), transparent);
+      transition: left 0.6s ease;
+    }
+    
+    .secondary:hover::before {
+      left: 100%;
     }
 
     .output-panel {
@@ -390,23 +565,58 @@
     <main class="body">
       <section class="field-group">
         <label>输入方式</label>
-        <div style="display: flex; gap: 12px; margin-bottom: 12px;">
-          <label style="display: flex; align-items: center; gap: 8px;">
-            <input type="radio" name="inputType" value="url" checked />
-            <span>YouTube URL</span>
+        <div style="display: flex; gap: 16px; margin-bottom: 16px;">
+          <label class="radio-option" style="display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 12px; cursor: pointer; transition: all 0.3s ease; background: rgba(15, 23, 42, 0.6); border: 2px solid transparent;">
+            <input type="radio" name="inputType" value="url" checked style="accent-color: #8b5cf6; width: 18px; height: 18px;" />
+            <span style="font-weight: 600;">YouTube URL</span>
           </label>
-          <label style="display: flex; align-items: center; gap: 8px;">
-            <input type="radio" name="inputType" value="file" />
-            <span>本地视频文件</span>
+          <label class="radio-option" style="display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 12px; cursor: pointer; transition: all 0.3s ease; background: rgba(15, 23, 42, 0.6); border: 2px solid transparent;">
+            <input type="radio" name="inputType" value="file" style="accent-color: #8b5cf6; width: 18px; height: 18px;" />
+            <span style="font-weight: 600;">本地视频文件</span>
           </label>
         </div>
+        <style>
+          .radio-option:hover {
+            background: rgba(15, 23, 42, 0.8);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(139, 92, 246, 0.2);
+          }
+          .radio-option input[type="radio"]:checked + span {
+            color: #8b5cf6;
+          }
+          .radio-option input[type="radio"]:checked {
+            box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.2);
+          }
+          .radio-option input[type="radio"]:checked + span::after {
+            content: '';
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 4px;
+            height: 4px;
+            background: #8b5cf6;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+          }
+          @keyframes pulse {
+            0%, 100% {
+              transform: translateY(-50%) scale(1);
+              opacity: 1;
+            }
+            50% {
+              transform: translateY(-50%) scale(1.5);
+              opacity: 0.7;
+            }
+          }
+        </style>
         <div id="urlInputGroup">
           <label for="url">YouTube 视频 URL</label>
           <input id="url" type="text" placeholder="https://www.youtube.com/watch?v=..." />
         </div>
         <div id="fileInputGroup" style="display: none;">
-          <label for="videoFile">选择本地视频文件</label>
-          <input id="videoFile" type="file" accept="video/*" />
+          <label for="videoPath">本地视频文件路径</label>
+          <input id="videoPath" type="text" placeholder="D:\path\to\video.mp4 或 /path/to/video.mp4" />
         </div>
       </section>
 
@@ -432,11 +642,11 @@
         <div class="field-group">
           <label for="modelSize">Whisper 模型大小</label>
           <select id="modelSize">
-            <option value="tiny">tiny · 最快</option>
             <option value="base">base · 平衡</option>
             <option value="small">small · 准确</option>
-            <option value="medium" selected>medium · 高准确</option>
-            <option value="large">large · 最准确</option>
+            <option value="medium">medium · 中等</option>
+            <option value="large-v3-turbo" selected>large-v3-turbo · 高准确</option>
+            <option value="large-v3">large-v3 · 最准确</option>
           </select>
         </div>
         <div class="field-group">
@@ -449,12 +659,12 @@
         </div>
       </section>
 
-      <section class="controls">
-        <div class="checkbox-row">
+      <section class="controls" id="logLevelSection">
+        <div class="checkbox-row" id="keepAudioRow">
           <input id="keepAudio" type="checkbox" checked />
           <label for="keepAudio">保留下载音频文件</label>
         </div>
-        <div class="field-group">
+        <div class="field-group" id="logLevelGroup">
           <label for="logLevel">日志级别</label>
           <select id="logLevel">
             <option value="INFO" selected>INFO</option>
@@ -466,10 +676,10 @@
         </div>
       </section>
 
-      <div class="button-row">
-        <button class="primary" id="runButton" type="button">直接运行识别</button>
-        <button class="secondary" id="generateButton" type="button">生成终端命令</button>
-        <button class="secondary" id="copyButton" type="button">复制到剪贴板</button>
+      <div id="buttonRow" style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 24px;">
+        <button class="secondary" id="generateButton" type="button" style="flex: 0 0 auto; padding: 16px 24px; font-size: 1rem; font-weight: 600; border-radius: 16px;">生成终端命令</button>
+        <button class="primary" id="runButton" type="button" style="flex: 0 0 auto; padding: 18px 36px; font-size: 1.15rem; font-weight: 700; border-radius: 18px; transform: scale(1);">运行识别</button>
+        <button class="secondary" id="copyButton" type="button" style="flex: 0 0 auto; padding: 16px 24px; font-size: 1rem; font-weight: 600; border-radius: 16px;">复制到剪贴板</button>
       </div>
 
       <section class="output-panel">
@@ -523,7 +733,6 @@
     const inputTypeRadios = document.querySelectorAll('input[name="inputType"]');
     const urlInputGroup = document.getElementById('urlInputGroup');
     const fileInputGroup = document.getElementById('fileInputGroup');
-    const videoFileInput = document.getElementById('videoFile');
 
     function escapeShellArg(value) {
       if (!value) return '';
@@ -536,12 +745,37 @@
         if (radio.value === 'url') {
           urlInputGroup.style.display = 'block';
           fileInputGroup.style.display = 'none';
+          document.title = 'YouTube Audio Recognition Browser UI';
+          document.querySelector('h1').textContent = 'YouTube Audio Recognition';
+          
+          // Show elements for URL mode
+          document.getElementById('keepAudioRow').style.display = 'flex';
+          document.getElementById('logLevelGroup').style.display = 'block';
+          document.getElementById('generateButton').style.display = 'block';
+          document.getElementById('copyButton').style.display = 'block';
         } else {
           urlInputGroup.style.display = 'none';
           fileInputGroup.style.display = 'block';
+          document.title = 'Local Video Audio Recognition Browser UI';
+          document.querySelector('h1').textContent = 'Local Video Audio Recognition';
+          
+          // Set default language to en for local mode
+          languageInput.value = 'en';
+          
+          // Hide elements for local mode
+          document.getElementById('keepAudioRow').style.display = 'none';
+          document.getElementById('logLevelGroup').style.display = 'none';
+          document.getElementById('generateButton').style.display = 'none';
+          document.getElementById('copyButton').style.display = 'none';
         }
       });
     });
+    
+    // Initialize with URL mode
+    document.getElementById('keepAudioRow').style.display = 'flex';
+    document.getElementById('logLevelGroup').style.display = 'block';
+    document.getElementById('generateButton').style.display = 'block';
+    document.getElementById('copyButton').style.display = 'block';
 
     function buildCommand() {
       const inputType = document.querySelector('input[name="inputType"]:checked').value;
@@ -612,6 +846,7 @@
 
     async function runPipeline() {
       const inputType = document.querySelector('input[name="inputType"]:checked').value;
+      const videoFileInput = document.getElementById('videoFile');
       
       if (inputType === 'url') {
         const url = urlInput.value.trim();
@@ -633,6 +868,7 @@
         resetProgress();
         setStatus('正在提交任务，请稍候...', true);
         runButton.disabled = true;
+        runButton.classList.add('button-loading');
         generateButton.disabled = true;
         copyButton.disabled = true;
 
@@ -647,6 +883,7 @@
           if (!response.ok || !data.success) {
             setStatus(`运行失败：${data.error || response.statusText}`);
             runButton.disabled = false;
+            runButton.classList.remove('button-loading');
             generateButton.disabled = false;
             copyButton.disabled = false;
             return;
@@ -666,6 +903,7 @@
                 setStatus(`运行失败：${task.error || '未知错误'}`);
               }
               runButton.disabled = false;
+              runButton.classList.remove('button-loading');
               generateButton.disabled = false;
               copyButton.disabled = false;
             }
@@ -674,31 +912,33 @@
           setStatus(`请求失败：${error.message || error}`);
           progressBar.classList.remove('active');
           runButton.disabled = false;
+          runButton.classList.remove('button-loading');
           generateButton.disabled = false;
           copyButton.disabled = false;
         }
       } else {
         // Local file mode
-        const file = videoFileInput.files[0];
-        if (!file) {
-          alert('请选择一个本地视频文件。');
+        const videoPathInput = document.getElementById('videoPath');
+        const videoPath = videoPathInput.value.trim();
+        
+        if (!videoPath) {
+          alert('请输入本地视频文件路径。');
           return;
         }
 
         const formData = new FormData();
-        formData.append('video_file', file);
+        formData.append('video_path', videoPath);
         formData.append('language', languageInput.value.trim() || 'en');
         formData.append('output', outputInput.value.trim() || './output');
         formData.append('model_size', modelSizeInput.value);
         formData.append('device', deviceInput.value);
-        formData.append('keep_audio', keepAudioInput.checked ? 'true' : 'false');
-        formData.append('log_level', logLevelInput.value);
+        formData.append('keep_audio', 'false');
+        formData.append('log_level', 'INFO');
 
         resetProgress();
-        setStatus('正在上传文件，请稍候...', true);
+        setStatus('正在提交任务，请稍候...', true);
         runButton.disabled = true;
-        generateButton.disabled = true;
-        copyButton.disabled = true;
+        runButton.classList.add('button-loading');
 
         try {
           const response = await fetch('/api/run-local', {
@@ -710,8 +950,7 @@
           if (!response.ok || !data.success) {
             setStatus(`运行失败：${data.error || response.statusText}`);
             runButton.disabled = false;
-            generateButton.disabled = false;
-            copyButton.disabled = false;
+            runButton.classList.remove('button-loading');
             return;
           }
 
@@ -729,16 +968,14 @@
                 setStatus(`运行失败：${task.error || '未知错误'}`);
               }
               runButton.disabled = false;
-              generateButton.disabled = false;
-              copyButton.disabled = false;
+              runButton.classList.remove('button-loading');
             }
           }, 2000);
         } catch (error) {
           setStatus(`请求失败：${error.message || error}`);
           progressBar.classList.remove('active');
           runButton.disabled = false;
-          generateButton.disabled = false;
-          copyButton.disabled = false;
+          runButton.classList.remove('button-loading');
         }
       }
     }

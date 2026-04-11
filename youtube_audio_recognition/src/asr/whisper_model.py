@@ -43,7 +43,7 @@ class WhisperASR(BaseASRModel):
         """Initialize Whisper ASR model.
         
         Args:
-            model_size: Model size (tiny, base, small, medium, large)
+            model_size: Model size (tiny, base, small, large-v3-turbo, large-v3)
             device: Device for inference (cpu or cuda)
             in_memory: Whether to keep model in memory
             
@@ -52,7 +52,7 @@ class WhisperASR(BaseASRModel):
         """
         super().__init__(model_size=model_size, device=device)
         
-        valid_sizes = {"tiny", "base", "small", "medium", "large"}
+        valid_sizes = {"base", "small", "medium", "large-v3-turbo", "large-v3"}
         if model_size not in valid_sizes:
             raise ValueError(
                 f"Invalid model size '{model_size}'. "

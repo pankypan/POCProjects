@@ -31,7 +31,7 @@ class Config:
 
     # ASR Model Configuration
     asr_model: Literal["whisper"] = "whisper"
-    model_size: Literal["tiny", "base", "small", "medium", "large"] = "base"
+    model_size: Literal["base", "small", "medium", "large-v3-turbo", "large-v3"] = "large-v3-turbo"
     device: Literal["cpu", "cuda"] = "cpu"
     
     # Path Configuration
@@ -68,7 +68,7 @@ def load_config(
     
     Args:
         asr_model: ASR model to use (currently only "whisper" supported)
-        model_size: Model size (tiny, base, small, medium, large)
+        model_size: Model size (base, small, medium, large-v3-turbo, large-v3)
         device: Device for inference ("auto", "cpu", or "cuda"). "auto" will detect GPU if available.
         download_dir: Directory for temporary downloaded files
         output_dir: Directory for output subtitle files
