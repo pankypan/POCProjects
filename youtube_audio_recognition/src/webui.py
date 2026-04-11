@@ -13,6 +13,10 @@ from http.server import SimpleHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+import tempfile
+import shutil
+import subprocess
+
 from src.asr.whisper_model import WhisperASR
 from src.config import load_config
 from src.downloader import YouTubeDownloader
@@ -29,6 +33,68 @@ STATIC_UI = PROJECT_ROOT / "youtube_audio_recognition_ui.html"
 DEFAULT_PORT = 7860
 
 logger = logging.getLogger(__name__)
+
+
+def check_ffmpeg() -> bool:
+    """Check if FFmpeg is installed.
+    
+    Returns:
+        bool: True if FFmpeg is installed, False otherwise
+    """
+    try:
+        subprocess.run(
+            ["ffmpeg", "-version"],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        return True
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return False
+
+
+def extract_audio_from_video(video_path: Path, output_dir: Path, audio_format: str = "mp3") -> Path:
+    """Extract audio from local video file using FFmpeg.
+    
+    Args:
+        video_path: Path to the video file
+        output_dir: Directory to save the extracted audio
+        audio_format: Audio format (mp3, wav, m4a, etc.)
+        
+    Returns:
+        Path to the extracted audio file
+        
+    Raises:
+        Exception: If audio extraction fails
+    """
+    # Check if FFmpeg is installed
+    if not check_ffmpeg():
+        raise Exception("FFmpeg is not installed. Please install FFmpeg to extract audio from local video files.")
+    
+    output_dir.mkdir(parents=True, exist_ok=True)
+    audio_filename = video_path.stem + f".{audio_format}"
+    audio_path = output_dir / audio_filename
+    
+    # Use FFmpeg to extract audio
+    try:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-i", str(video_path),
+                "-vn",  # Disable video
+                "-acodec", "libmp3lame" if audio_format == "mp3" else "aac",
+                "-b:a", "192k",
+                "-y",  # Overwrite existing file
+                str(audio_path)
+            ],
+            check=True,
+            capture_output=True,
+            text=True
+        )
+        return audio_path
+    except subprocess.CalledProcessError as e:
+        logger.error(f"FFmpeg error: {e.stderr}")
+        raise Exception(f"音频提取失败: {e.stderr}")
 
 
 def run_pipeline(
@@ -89,6 +155,79 @@ def run_pipeline(
         progress("清理下载音频文件...")
         downloader.cleanup_audio(audio_path)
         progress("已删除临时音频文件")
+    else:
+        progress(f"已保留音频文件：{audio_path.name}")
+
+    return {
+        "subtitle_path": str(output_path),
+        "valid": is_valid,
+        "video_title": audio_filename,
+        "model_info": asr_model.get_model_info(),
+    }
+
+
+def run_local_pipeline(
+    video_path: Path,
+    language: str,
+    output: str,
+    model_size: str,
+    device: str,
+    keep_audio: bool,
+    log_level: str,
+    progress_callback: Optional[Callable[[str], None]] = None,
+) -> dict[str, Any]:
+    """Execute the audio recognition pipeline for local video files."""
+    setup_logging(log_level)
+
+    def progress(message: str) -> None:
+        if progress_callback:
+            progress_callback(message)
+        logger.info(message)
+
+    progress("开始任务，正在处理本地视频文件...")
+    if not video_path.exists():
+        raise ValueError("视频文件不存在，请检查后重试。")
+
+    progress("加载运行配置...")
+    config = load_config(
+        model_size=model_size,
+        device=device,
+        output_dir=output,
+        keep_audio=keep_audio,
+        log_level=log_level,
+    )
+    print("load config:", config)
+
+    progress("开始提取音频...")
+    audio_path = extract_audio_from_video(video_path, config.download_dir, config.audio_format)
+    progress(f"音频提取完成：{audio_path.name}")
+
+    progress(f"初始化 Whisper 模型：{config.model_size}，设备：{config.device}...")
+    asr_model = WhisperASR(model_size=config.model_size, device=config.device)
+
+    progress(f"开始语音识别，语言：{language}...")
+    asr_result = asr_model.recognize(str(audio_path), language=language)
+    progress(f"识别完成：{len(asr_result.segments)} 个片段")
+
+    progress("生成字幕文件...")
+    output_dir = Path(config.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    audio_filename = Path(audio_path).stem
+    base_filename = sanitize_filename(audio_filename + "_subtitle.srt")
+    output_path = get_unique_filepath(output_dir / base_filename)
+
+    SubtitleGenerator.generate_srt(asr_result, output_path)
+    is_valid = SubtitleGenerator.validate_srt(output_path)
+    progress(f"字幕文件生成完成：{output_path.name}")
+
+    if not keep_audio:
+        progress("清理临时音频文件...")
+        try:
+            if audio_path.exists():
+                audio_path.unlink()
+                progress("已删除临时音频文件")
+        except Exception as e:
+            logger.warning(f"清理音频文件失败：{e}")
     else:
         progress(f"已保留音频文件：{audio_path.name}")
 
@@ -245,26 +384,97 @@ class WebUIRequestHandler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        if self.path != "/api/run":
+        if self.path == "/api/run":
+            content_length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(content_length).decode("utf-8")
+
+            try:
+                payload = json.loads(body)
+            except json.JSONDecodeError:
+                self.send_json({"success": False, "error": "无效的请求体 JSON。"}, status=HTTPStatus.BAD_REQUEST)
+                return
+
+            task_id = self.create_task()
+            self.update_task(task_id, status="running")
+
+            thread = threading.Thread(target=self.run_task, args=(task_id, payload), daemon=True)
+            thread.start()
+
+            self.send_json({"success": True, "task_id": task_id})
+        elif self.path == "/api/run-local":
+            # Handle local video file upload
+            if not self.headers.get("Content-Type", "").startswith("multipart/form-data"):
+                self.send_json({"success": False, "error": "无效的请求类型，需要 multipart/form-data。"}, status=HTTPStatus.BAD_REQUEST)
+                return
+
+            # Parse multipart form data using cgi module
+            import cgi
+            form = cgi.FieldStorage(
+                fp=self.rfile,
+                headers=self.headers,
+                environ={'REQUEST_METHOD': 'POST'},
+                keep_blank_values=True
+            )
+
+            # Create temporary directory for uploaded file
+            temp_dir = tempfile.mkdtemp()
+            video_path = None
+
+            try:
+                form_data = {}
+                
+                # Process form fields
+                for key in form:
+                    if isinstance(form[key], cgi.FieldStorage):
+                        # It's a file
+                        fileitem = form[key]
+                        if fileitem.filename:
+                            # Save the file
+                            filename = fileitem.filename
+                            video_path = Path(temp_dir) / filename
+                            with open(video_path, "wb") as f:
+                                f.write(fileitem.file.read())
+                            logger.info(f"Received file: {filename}")
+                    else:
+                        # It's a regular field
+                        form_data[key] = form[key].value
+                        logger.info(f"Received field: {key} = {form_data[key]}")
+                
+                if not video_path:
+                    logger.error("No video file found in request")
+                    self.send_json({"success": False, "error": "未找到视频文件。"}, status=HTTPStatus.BAD_REQUEST)
+                    return
+
+                # Create task
+                task_id = self.create_task()
+                self.update_task(task_id, status="running")
+
+                # Start processing thread
+                thread = threading.Thread(
+                    target=self.run_local_task, 
+                    args=(task_id, video_path, form_data), 
+                    daemon=True
+                )
+                thread.start()
+
+                self.send_json({"success": True, "task_id": task_id})
+            except Exception as exc:
+                logger.exception("File upload failed")
+                self.send_json({"success": False, "error": f"文件上传失败：{exc}"}, status=HTTPStatus.BAD_REQUEST)
+            finally:
+                # Clean up temporary directory after processing
+                def cleanup():
+                    try:
+                        if temp_dir and Path(temp_dir).exists():
+                            shutil.rmtree(temp_dir)
+                    except Exception as e:
+                        logger.warning(f"Cleanup failed: {e}")
+                
+                # Schedule cleanup after a delay to ensure file is processed
+                threading.Timer(60, cleanup).start()
+        else:
             self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
             return
-
-        content_length = int(self.headers.get("Content-Length", 0))
-        body = self.rfile.read(content_length).decode("utf-8")
-
-        try:
-            payload = json.loads(body)
-        except json.JSONDecodeError:
-            self.send_json({"success": False, "error": "无效的请求体 JSON。"}, status=HTTPStatus.BAD_REQUEST)
-            return
-
-        task_id = self.create_task()
-        self.update_task(task_id, status="running")
-
-        thread = threading.Thread(target=self.run_task, args=(task_id, payload), daemon=True)
-        thread.start()
-
-        self.send_json({"success": True, "task_id": task_id})
 
     def run_task(self, task_id: str, payload: dict[str, Any]):
         def progress(message: str) -> None:
@@ -293,6 +503,42 @@ class WebUIRequestHandler(SimpleHTTPRequestHandler):
             self.append_task_log(task_id, "任务完成")
         except Exception as exc:
             logger.exception("Pipeline execution failed")
+            self.update_task(
+                task_id,
+                done=True,
+                success=False,
+                error=str(exc),
+                status="failed",
+            )
+            self.append_task_log(task_id, f"运行失败：{exc}")
+
+    def run_local_task(self, task_id: str, video_path: Path, form_data: dict[str, str]):
+        def progress(message: str) -> None:
+            self.append_task_log(task_id, message)
+            self.update_task(task_id, status=message)
+
+        try:
+            self.append_task_log(task_id, "任务已启动")
+            result = run_local_pipeline(
+                video_path=video_path,
+                language=form_data.get("language", "en"),
+                output=form_data.get("output", "./output"),
+                model_size=form_data.get("model_size", "medium"),
+                device=form_data.get("device", "auto"),
+                keep_audio=form_data.get("keep_audio", "false").lower() == "true",
+                log_level=form_data.get("log_level", "INFO"),
+                progress_callback=progress,
+            )
+            self.update_task(
+                task_id,
+                done=True,
+                success=True,
+                result=result,
+                status="completed",
+            )
+            self.append_task_log(task_id, "任务完成")
+        except Exception as exc:
+            logger.exception("Local pipeline execution failed")
             self.update_task(
                 task_id,
                 done=True,

@@ -389,8 +389,25 @@
 
     <main class="body">
       <section class="field-group">
-        <label for="url">YouTube 视频 URL</label>
-        <input id="url" type="text" placeholder="https://www.youtube.com/watch?v=..." />
+        <label>输入方式</label>
+        <div style="display: flex; gap: 12px; margin-bottom: 12px;">
+          <label style="display: flex; align-items: center; gap: 8px;">
+            <input type="radio" name="inputType" value="url" checked />
+            <span>YouTube URL</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px;">
+            <input type="radio" name="inputType" value="file" />
+            <span>本地视频文件</span>
+          </label>
+        </div>
+        <div id="urlInputGroup">
+          <label for="url">YouTube 视频 URL</label>
+          <input id="url" type="text" placeholder="https://www.youtube.com/watch?v=..." />
+        </div>
+        <div id="fileInputGroup" style="display: none;">
+          <label for="videoFile">选择本地视频文件</label>
+          <input id="videoFile" type="file" accept="video/*" />
+        </div>
       </section>
 
       <section class="controls">
@@ -501,14 +518,33 @@
     const runButton = document.getElementById('runButton');
     const generateButton = document.getElementById('generateButton');
     const copyButton = document.getElementById('copyButton');
+    
+    // Local file input elements
+    const inputTypeRadios = document.querySelectorAll('input[name="inputType"]');
+    const urlInputGroup = document.getElementById('urlInputGroup');
+    const fileInputGroup = document.getElementById('fileInputGroup');
+    const videoFileInput = document.getElementById('videoFile');
 
     function escapeShellArg(value) {
       if (!value) return '';
       return value.replace(/"/g, '\\"');
     }
 
+    // Handle input type selection
+    inputTypeRadios.forEach(radio => {
+      radio.addEventListener('change', () => {
+        if (radio.value === 'url') {
+          urlInputGroup.style.display = 'block';
+          fileInputGroup.style.display = 'none';
+        } else {
+          urlInputGroup.style.display = 'none';
+          fileInputGroup.style.display = 'block';
+        }
+      });
+    });
+
     function buildCommand() {
-      const url = urlInput.value.trim();
+      const inputType = document.querySelector('input[name="inputType"]:checked').value;
       const language = languageInput.value.trim() || 'en';
       const output = outputInput.value.trim() || './output';
       const modelSize = modelSizeInput.value;
@@ -516,25 +552,30 @@
       const keepAudio = keepAudioInput.checked;
       const logLevel = logLevelInput.value;
 
-      if (!url) {
-        return '请填写有效的 YouTube 视频 URL。';
+      if (inputType === 'url') {
+        const url = urlInput.value.trim();
+        if (!url) {
+          return '请填写有效的 YouTube 视频 URL。';
+        }
+
+        const args = [
+          'youtube-audio-recognition',
+          `--url "${escapeShellArg(url)}"`,
+          `--language ${escapeShellArg(language)}`,
+          `--output "${escapeShellArg(output)}"`,
+          `--model-size ${escapeShellArg(modelSize)}`,
+          `--device ${escapeShellArg(device)}`,
+          `--log-level ${escapeShellArg(logLevel)}`
+        ];
+
+        if (keepAudio) {
+          args.push('--keep-audio');
+        }
+
+        return args.join(' ');
+      } else {
+        return '本地文件模式：请点击“直接运行识别”按钮上传文件。';
       }
-
-      const args = [
-        'youtube-audio-recognition',
-        `--url "${escapeShellArg(url)}"`,
-        `--language ${escapeShellArg(language)}`,
-        `--output "${escapeShellArg(output)}"`,
-        `--model-size ${escapeShellArg(modelSize)}`,
-        `--device ${escapeShellArg(device)}`,
-        `--log-level ${escapeShellArg(logLevel)}`
-      ];
-
-      if (keepAudio) {
-        args.push('--keep-audio');
-      }
-
-      return args.join(' ');
     }
 
     function resetProgress() {
@@ -570,68 +611,135 @@
     }
 
     async function runPipeline() {
-      const url = urlInput.value.trim();
-      if (!url) {
-        alert('请先填写有效的 YouTube 视频 URL。');
-        return;
-      }
-
-      const payload = {
-        url,
-        language: languageInput.value.trim() || 'en',
-        output: outputInput.value.trim() || './output',
-        model_size: modelSizeInput.value,
-        device: deviceInput.value,
-        keep_audio: keepAudioInput.checked,
-        log_level: logLevelInput.value,
-      };
-
-      resetProgress();
-      setStatus('正在提交任务，请稍候...', true);
-      runButton.disabled = true;
-      generateButton.disabled = true;
-      copyButton.disabled = true;
-
-      try {
-        const response = await fetch('/api/run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-
-        const data = await response.json();
-        if (!response.ok || !data.success) {
-          setStatus(`运行失败：${data.error || response.statusText}`);
-          runButton.disabled = false;
-          generateButton.disabled = false;
-          copyButton.disabled = false;
+      const inputType = document.querySelector('input[name="inputType"]:checked').value;
+      
+      if (inputType === 'url') {
+        const url = urlInput.value.trim();
+        if (!url) {
+          alert('请先填写有效的 YouTube 视频 URL。');
           return;
         }
 
-        const taskId = data.task_id;
-        setStatus('任务已提交，等待执行...', true);
+        const payload = {
+          url,
+          language: languageInput.value.trim() || 'en',
+          output: outputInput.value.trim() || './output',
+          model_size: modelSizeInput.value,
+          device: deviceInput.value,
+          keep_audio: keepAudioInput.checked,
+          log_level: logLevelInput.value,
+        };
 
-        const intervalId = setInterval(async () => {
-          const task = await pollTaskStatus(taskId);
-          if (task.done) {
-            clearInterval(intervalId);
-            if (task.success) {
-              progressBarFill.style.width = '100%';
-              setStatus(`运行完成\n字幕文件：${task.result.subtitle_path}\nSRT 校验：${task.result.valid ? '通过' : '失败'}`);
-            } else {
-              setStatus(`运行失败：${task.error || '未知错误'}`);
-            }
+        resetProgress();
+        setStatus('正在提交任务，请稍候...', true);
+        runButton.disabled = true;
+        generateButton.disabled = true;
+        copyButton.disabled = true;
+
+        try {
+          const response = await fetch('/api/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+
+          const data = await response.json();
+          if (!response.ok || !data.success) {
+            setStatus(`运行失败：${data.error || response.statusText}`);
             runButton.disabled = false;
             generateButton.disabled = false;
             copyButton.disabled = false;
+            return;
           }
-        }, 2000);
-      } catch (error) {
-        setStatus(`请求失败：${error.message || error}`);
-        progressBar.classList.remove('active');
-        runButton.disabled = false;
-        generateButton.disabled = false;
-        copyButton.disabled = false;
+
+          const taskId = data.task_id;
+          setStatus('任务已提交，等待执行...', true);
+
+          const intervalId = setInterval(async () => {
+            const task = await pollTaskStatus(taskId);
+            if (task.done) {
+              clearInterval(intervalId);
+              if (task.success) {
+                progressBarFill.style.width = '100%';
+                setStatus(`运行完成\n字幕文件：${task.result.subtitle_path}\nSRT 校验：${task.result.valid ? '通过' : '失败'}`);
+              } else {
+                setStatus(`运行失败：${task.error || '未知错误'}`);
+              }
+              runButton.disabled = false;
+              generateButton.disabled = false;
+              copyButton.disabled = false;
+            }
+          }, 2000);
+        } catch (error) {
+          setStatus(`请求失败：${error.message || error}`);
+          progressBar.classList.remove('active');
+          runButton.disabled = false;
+          generateButton.disabled = false;
+          copyButton.disabled = false;
+        }
+      } else {
+        // Local file mode
+        const file = videoFileInput.files[0];
+        if (!file) {
+          alert('请选择一个本地视频文件。');
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append('video_file', file);
+        formData.append('language', languageInput.value.trim() || 'en');
+        formData.append('output', outputInput.value.trim() || './output');
+        formData.append('model_size', modelSizeInput.value);
+        formData.append('device', deviceInput.value);
+        formData.append('keep_audio', keepAudioInput.checked ? 'true' : 'false');
+        formData.append('log_level', logLevelInput.value);
+
+        resetProgress();
+        setStatus('正在上传文件，请稍候...', true);
+        runButton.disabled = true;
+        generateButton.disabled = true;
+        copyButton.disabled = true;
+
+        try {
+          const response = await fetch('/api/run-local', {
+            method: 'POST',
+            body: formData,
+          });
+
+          const data = await response.json();
+          if (!response.ok || !data.success) {
+            setStatus(`运行失败：${data.error || response.statusText}`);
+            runButton.disabled = false;
+            generateButton.disabled = false;
+            copyButton.disabled = false;
+            return;
+          }
+
+          const taskId = data.task_id;
+          setStatus('任务已提交，等待执行...', true);
+
+          const intervalId = setInterval(async () => {
+            const task = await pollTaskStatus(taskId);
+            if (task.done) {
+              clearInterval(intervalId);
+              if (task.success) {
+                progressBarFill.style.width = '100%';
+                setStatus(`运行完成\n字幕文件：${task.result.subtitle_path}\nSRT 校验：${task.result.valid ? '通过' : '失败'}`);
+              } else {
+                setStatus(`运行失败：${task.error || '未知错误'}`);
+              }
+              runButton.disabled = false;
+              generateButton.disabled = false;
+              copyButton.disabled = false;
+            }
+          }, 2000);
+        } catch (error) {
+          setStatus(`请求失败：${error.message || error}`);
+          progressBar.classList.remove('active');
+          runButton.disabled = false;
+          generateButton.disabled = false;
+          copyButton.disabled = false;
+        }
       }
     }
 
