@@ -43,7 +43,6 @@ class YouTubeDownloader:
         Raises:
             ValueError: If URL is invalid or video ID cannot be extracted
         """
-        # Match common YouTube URL patterns
         patterns = [
             r"(?:https?:\/\/)?(?:www\.)?youtube\.com\/watch\?v=([\w-]+)",
             r"(?:https?:\/\/)?(?:www\.)?youtu\.be\/([\w-]+)",
@@ -57,6 +56,55 @@ class YouTubeDownloader:
                 return match.group(1)
         
         raise ValueError(f"Could not extract video ID from URL: {url}")
+
+    def _get_ydl_opts(self, audio_ext: Optional[str] = None, output_template: Optional[str] = None) -> dict:
+        """Get yt-dlp options with cookie support.
+        
+        Args:
+            audio_ext: Audio format extension
+            output_template: Output file template
+            
+        Returns:
+            Dictionary of yt-dlp options
+        """
+        ydl_opts = {
+            "quiet": False,
+            "no_warnings": False,
+            "nocheckcertificate": True,
+            "ignoreerrors": False,
+            "no_color": True,
+            "extractor_args": {
+                "youtube": {
+                    "player_client": ["web", "ios", "mweb"],
+                }
+            },
+        }
+        
+        if audio_ext and output_template:
+            ydl_opts.update({
+                "format": "bestaudio/best",
+                "postprocessors": [
+                    {
+                        "key": "FFmpegExtractAudio",
+                        "preferredcodec": audio_ext,
+                        "preferredquality": "192",
+                    }
+                ],
+                "outtmpl": output_template,
+            })
+        
+        cookies_file = Path("cookies.txt")
+        if cookies_file.exists():
+            logger.info(f"Found cookies file: {cookies_file.absolute()}")
+            ydl_opts["cookiefile"] = str(cookies_file.absolute())
+        else:
+            logger.info("No cookies.txt file found, trying to load from Chrome browser...")
+            try:
+                ydl_opts["cookiesfrombrowser"] = ("chrome",)
+            except Exception as e:
+                logger.warning(f"Could not configure browser cookies: {e}")
+        
+        return ydl_opts
 
     def download_audio(
         self,
@@ -76,11 +124,9 @@ class YouTubeDownloader:
             ValueError: If URL is invalid
             Exception: If download fails
         """
-        # Validate URL
         if not validate_youtube_url(url):
             raise ValueError(f"Invalid YouTube URL: {url}")
         
-        # Extract video ID and get video info
         try:
             video_id = self.extract_video_id(url)
             logger.info(f"Extracted video ID: {video_id}")
@@ -88,39 +134,20 @@ class YouTubeDownloader:
             logger.error(f"Failed to extract video ID: {str(e)}")
             raise
         
-        # Configure yt-dlp options
         audio_ext = audio_format.lower().lstrip(".")
         output_template = str(self.download_dir / "%(title)s.%(ext)s")
         
-        ydl_opts = {
-            "format": "bestaudio/best",
-            "postprocessors": [
-                {
-                    "key": "FFmpegExtractAudio",
-                    "preferredcodec": audio_ext,
-                    "preferredquality": "192",
-                }
-            ],
-            "outtmpl": output_template,
-            "quiet": True,
-            "no_warnings": True,
-        }
+        ydl_opts = self._get_ydl_opts(audio_ext, output_template)
         
         logger.info(f"Starting download from URL: {url}")
         logger.info(f"Audio format: {audio_format}")
         
         try:
             with YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(url, download=False)
-                filename = ydl.prepare_filename(info)
-                audio_file = Path(filename).with_suffix(f".{audio_ext}")
-
-                if audio_file.exists():
-                    logger.info(f"Audio file already exists, skipping download: {audio_file}")
-                    logger.info(f"File size: {audio_file.stat().st_size / (1024*1024):.2f} MB")
-                    return audio_file
-
                 info = ydl.extract_info(url, download=True)
+                if info is None:
+                    raise Exception("Failed to extract video info")
+                
                 filename = ydl.prepare_filename(info)
                 audio_file = Path(filename).with_suffix(f".{audio_ext}")
                 
@@ -151,13 +178,12 @@ class YouTubeDownloader:
             raise ValueError(f"Invalid YouTube URL: {url}")
         
         try:
-            ydl_opts = {
-                "quiet": True,
-                "no_warnings": True,
-            }
+            ydl_opts = self._get_ydl_opts()
             
             with YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(url, download=False)
+                if info is None:
+                    raise Exception("Failed to extract video info")
                 
                 return {
                     "title": info.get("title", "Unknown"),

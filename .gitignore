@@ -155,3 +155,7 @@ dmypy.json
 *.csv
 temp/
 tmp/
+
+# youtube_audio_recognition
+youtube_audio_recognition/output/
+youtube_audio_recognition/cookies.txt
